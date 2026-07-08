@@ -1,0 +1,402 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataWeave Property Resolver</title>
+    <style>
+        :root {
+            --bg-body: #1e1e1e; --bg-header: #252526; --bg-panel: #252526; --bg-panel-header: #2d2d2d;
+            --bg-textarea: #1e1e1e; --bg-textarea-focus: #1c1c1c; --bg-output: #1a1a1a; --bg-stats: #1a1a1a;
+            --bg-shortcut: #2d2d2d; --bg-kbd: #3c3c3c; --bg-output-header: #1e2e27;
+            --bg-debug-th: #2a2a2a; --bg-table-hover: #2a2a2a;
+            --bg-warnings: #2a1a0e; --bg-tag: #3a1e0a; --bg-success: #142b1f;
+            --bg-badge-input: #0e4f7a; --bg-badge-output: #1a4a35;
+            --border-main: #3c3c3c; --border-header: #569cd6; --border-shortcut: #3c3c3c;
+            --border-kbd: #555; --border-output-header: #264d3b; --border-stats: #2d2d2d;
+            --border-table: #2a2a2a; --border-warnings: #6b3a1f; --border-tag: #6b3a1f;
+            --border-success: #264d3b; --border-secondary-btn: #4a4a4a;
+            --text-primary: #d4d4d4; --text-secondary: #888; --text-muted: #666;
+            --text-heading: #569cd6; --text-keyword: #9cdcfe; --text-teal: #4ec9b0; --text-string: #ce9178;
+            --text-output-header: #4ec9b0; --text-debug-header: #888;
+            --text-warnings-title: #ce9178; --text-tag: #e4a070; --text-success: #4ec9b0;
+            --text-badge-input: #9cdcfe; --text-badge-output: #4ec9b0;
+            --text-placeholder: #444; --text-key-cell: #9cdcfe; --text-val-cell: #ce9178;
+            --text-no-props: #555; --text-copy-btn: #569cd6; --text-secondary-btn: #888;
+            --btn-primary-bg: #0e639c; --btn-primary-hover: #1177bb;
+            --btn-copy-border: #569cd6; --btn-copy-hover-bg: #569cd6; --btn-copy-hover-text: #1e1e1e;
+            --code-inline-bg: #1a1a1a;
+            --toggle-bg: #2d2d2d; --toggle-border: #3c3c3c; --toggle-color: #888; --toggle-hover: #d4d4d4;
+        }
+        body.light-mode {
+            --bg-body: #f3f4f6; --bg-header: #ffffff; --bg-panel: #ffffff; --bg-panel-header: #f1f3f5;
+            --bg-textarea: #fafbfc; --bg-textarea-focus: #f8f9fa; --bg-output: #f8f9fa; --bg-stats: #f8f9fa;
+            --bg-shortcut: #f1f3f5; --bg-kbd: #e9ecef; --bg-output-header: #e8f5f0;
+            --bg-debug-th: #f1f3f5; --bg-table-hover: #f1f3f5;
+            --bg-warnings: #fff8f0; --bg-tag: #fff0e0; --bg-success: #f0faf5;
+            --bg-badge-input: #dbeeff; --bg-badge-output: #d0f0e0;
+            --border-main: #dee2e6; --border-header: #1a7fcc; --border-shortcut: #dee2e6;
+            --border-kbd: #ced4da; --border-output-header: #90c8b0; --border-stats: #e9ecef;
+            --border-table: #e9ecef; --border-warnings: #f0a060; --border-tag: #f0a060;
+            --border-success: #90c8b0; --border-secondary-btn: #adb5bd;
+            --text-primary: #212529; --text-secondary: #6c757d; --text-muted: #868e96;
+            --text-heading: #1a7fcc; --text-keyword: #0055cc; --text-teal: #1a7a5a; --text-string: #b84800;
+            --text-output-header: #1a7a5a; --text-debug-header: #6c757d;
+            --text-warnings-title: #b84800; --text-tag: #a04000; --text-success: #1a7a5a;
+            --text-badge-input: #0055cc; --text-badge-output: #1a7a5a;
+            --text-placeholder: #adb5bd; --text-key-cell: #0055cc; --text-val-cell: #b84800;
+            --text-no-props: #adb5bd; --text-copy-btn: #1a7fcc; --text-secondary-btn: #6c757d;
+            --btn-primary-bg: #1a7fcc; --btn-primary-hover: #1570b5;
+            --btn-copy-border: #1a7fcc; --btn-copy-hover-bg: #1a7fcc; --btn-copy-hover-text: #ffffff;
+            --code-inline-bg: #e9ecef;
+            --toggle-bg: #f1f3f5; --toggle-border: #dee2e6; --toggle-color: #6c757d; --toggle-hover: #212529;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg-body); color: var(--text-primary); min-height: 100vh; display: flex; flex-direction: column; transition: background 0.2s, color 0.2s; }
+        header { background: var(--bg-header); border-bottom: 2px solid var(--border-header); padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .header-icon { font-size: 2rem; line-height: 1; }
+        header h1 { font-size: 1.3rem; font-weight: 700; color: var(--text-heading); }
+        header p  { font-size: 0.8rem; color: var(--text-secondary); margin-top: 3px; }
+        .shortcut-hint { font-size: 0.75rem; color: var(--text-muted); background: var(--bg-shortcut); border: 1px solid var(--border-shortcut); padding: 5px 12px; border-radius: 4px; white-space: nowrap; }
+        .shortcut-hint kbd { background: var(--bg-kbd); border: 1px solid var(--border-kbd); border-radius: 3px; padding: 1px 5px; font-size: 0.7rem; color: var(--text-primary); }
+        .theme-toggle { background: var(--toggle-bg); border: 1px solid var(--toggle-border); color: var(--toggle-color); padding: 5px 11px; border-radius: 4px; cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: color 0.15s, background 0.15s; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .theme-toggle:hover { color: var(--toggle-hover); border-color: var(--toggle-hover); }
+        main { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; max-width: 1800px; width: 100%; margin: 0 auto; }
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .panel { background: var(--bg-panel); border: 1px solid var(--border-main); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+        .panel-header { background: var(--bg-panel-header); padding: 9px 14px; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-main); }
+        .panel-title { color: var(--text-keyword); }
+        .badge { font-size: 0.68rem; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+        .badge-input  { background: var(--bg-badge-input); color: var(--text-badge-input); }
+        .badge-output { background: var(--bg-badge-output); color: var(--text-badge-output); }
+        .btn-clear { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; padding: 2px 6px; border-radius: 3px; transition: color 0.15s; line-height: 1; }
+        .btn-clear:hover { color: var(--text-string); }
+        textarea { flex: 1; background: var(--bg-textarea); color: var(--text-primary); border: none; outline: none; padding: 12px 14px; font-family: "Cascadia Code","Fira Code","Consolas",monospace; font-size: 12.5px; line-height: 1.65; resize: vertical; min-height: 270px; tab-size: 2; }
+        textarea::placeholder { color: var(--text-placeholder); }
+        textarea:focus { background: var(--bg-textarea-focus); }
+        .actions { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .btn-primary { background: var(--btn-primary-bg); color: #fff; border: none; padding: 9px 28px; border-radius: 4px; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+        .btn-primary:hover { background: var(--btn-primary-hover); }
+        .btn-secondary { background: transparent; color: var(--text-secondary-btn); border: 1px solid var(--border-secondary-btn); padding: 9px 18px; border-radius: 4px; font-size: 0.85rem; cursor: pointer; transition: all 0.15s; }
+        .btn-secondary:hover { border-color: var(--text-secondary); color: var(--text-primary); }
+        .auto-label { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-secondary); cursor: pointer; user-select: none; }
+        .auto-label input { accent-color: var(--text-heading); cursor: pointer; }
+        .output-panel { background: var(--bg-panel); border: 1px solid var(--border-main); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+        .output-header { background: var(--bg-output-header); padding: 9px 14px; font-size: 0.82rem; font-weight: 600; color: var(--text-output-header); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-output-header); }
+        .btn-copy { background: transparent; color: var(--text-copy-btn); border: 1px solid var(--btn-copy-border); padding: 3px 12px; border-radius: 3px; font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+        .btn-copy:hover { background: var(--btn-copy-hover-bg); color: var(--btn-copy-hover-text); }
+        #outputArea { background: var(--bg-output); color: var(--text-primary); border: none; outline: none; padding: 12px 14px; font-family: "Cascadia Code","Fira Code","Consolas",monospace; font-size: 12.5px; line-height: 1.65; min-height: 180px; resize: vertical; width: 100%; }
+        .stats-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; padding: 7px 14px; background: var(--bg-stats); border-top: 1px solid var(--border-stats); font-size: 0.78rem; }
+        .stat { display: flex; align-items: center; gap: 5px; }
+        .stat-label { color: var(--text-muted); }
+        .stat-val { font-weight: 700; color: var(--text-teal); }
+        .stat-val.warn { color: var(--text-string); }
+        .warnings { background: var(--bg-warnings); border: 1px solid var(--border-warnings); border-radius: 6px; padding: 12px 16px; display: none; }
+        .warnings.show { display: block; }
+        .warnings-title { font-size: 0.82rem; font-weight: 700; color: var(--text-warnings-title); margin-bottom: 8px; }
+        .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tag { background: var(--bg-tag); border: 1px solid var(--border-tag); color: var(--text-tag); padding: 2px 10px; border-radius: 3px; font-family: monospace; font-size: 0.78rem; }
+        .success { display: none; align-items: center; gap: 8px; background: var(--bg-success); border: 1px solid var(--border-success); border-radius: 6px; padding: 9px 16px; font-size: 0.85rem; color: var(--text-success); font-weight: 600; }
+        .success.show { display: flex; }
+        .debug-section { background: var(--bg-panel); border: 1px solid var(--border-main); border-radius: 6px; overflow: hidden; }
+        .debug-header { background: var(--bg-panel-header); padding: 9px 14px; font-size: 0.82rem; font-weight: 600; color: var(--text-debug-header); display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; border-bottom: 1px solid transparent; transition: color 0.15s; }
+        .debug-header:hover { color: var(--text-primary); }
+        .debug-header.open { border-bottom-color: var(--border-main); }
+        .debug-body { display: none; max-height: 220px; overflow-y: auto; }
+        .debug-body.open { display: block; }
+        .props-table { width: 100%; border-collapse: collapse; font-family: "Cascadia Code","Consolas",monospace; font-size: 0.78rem; }
+        .props-table th { background: var(--bg-debug-th); color: var(--text-keyword); padding: 6px 14px; text-align: left; font-size: 0.75rem; position: sticky; top: 0; }
+        .props-table td { padding: 4px 14px; border-bottom: 1px solid var(--border-table); word-break: break-all; }
+        .props-table tr:hover td { background: var(--bg-table-hover); }
+        .key-cell { color: var(--text-key-cell); }
+        .val-cell { color: var(--text-val-cell); }
+        .no-props-msg { padding: 16px; color: var(--text-no-props); font-size: 0.82rem; text-align: center; }
+        .code-inline { color: var(--text-keyword); background: var(--code-inline-bg); padding: 1px 5px; border-radius: 3px; }
+        @media (max-width: 800px) { .input-row { grid-template-columns: 1fr; } .shortcut-hint { display: none; } }
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-icon">&#9889;</div>
+    <div>
+        <h1>DataWeave Property Resolver</h1>
+        <p>Resolves <code class="code-inline">Mule::p('key')</code> &nbsp;<code class="code-inline">p('key')</code> &nbsp;<code class="code-inline">${key}</code> &nbsp;&mdash; supports <strong>.properties</strong> and <strong>YAML hierarchical</strong> (Mule 4)</p>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+        <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle dark/light mode">&#9790; Dark</button>
+        <div class="shortcut-hint">Resolve: <kbd>Ctrl</kbd>+<kbd>Enter</kbd></div>
+    </div>
+</header>
+<main>
+    <div class="input-row">
+        <div class="panel">
+            <div class="panel-header">
+                <span class="panel-title">&#128196; DataWeave / Mule Config Code</span>
+                <div style="display:flex;gap:6px;align-items:center">
+                    <span class="badge badge-input">Input</span>
+                    <button class="btn-clear" onclick="clearField('dwCode')" title="Clear">&#x2715;</button>
+                </div>
+            </div>
+            <textarea id="dwCode" spellcheck="false" placeholder="%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    host    : Mule::p('db.host'),&#10;    port    : Mule::p(&quot;db.port&quot;),&#10;    user    : p('db.username'),&#10;    baseUrl : &quot;${api.base.url}/v1&quot;,&#10;    timeout : ${api.timeout}&#10;}"></textarea>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                <span class="panel-title">&#128273; Properties File</span>
+                <div style="display:flex;gap:6px;align-items:center">
+                    <span class="badge badge-input">.properties / YAML</span>
+                    <button class="btn-clear" onclick="clearField('propsFile')" title="Clear">&#x2715;</button>
+                </div>
+            </div>
+            <textarea id="propsFile" spellcheck="false" placeholder="# Flat .properties format&#10;db.host=localhost&#10;db.port=5432&#10;db.username=admin&#10;&#10;# OR YAML hierarchical (Mule 4 application.yaml)&#10;# db:&#10;#   host: localhost&#10;#   port: 5432&#10;# api:&#10;#   base:&#10;#     url: https://api.example.com"></textarea>
+        </div>
+    </div>
+    <div class="actions">
+        <button class="btn-primary" onclick="doResolve()">&#9889; Resolve Properties</button>
+        <button class="btn-secondary" onclick="clearAll()">&#x2715; Clear All</button>
+        <label class="auto-label"><input type="checkbox" id="wrapQuotes" checked> Wrap resolved values in <code class="code-inline" style="font-size:0.78rem">&quot;quotes&quot;</code></label>
+        <label class="auto-label"><input type="checkbox" id="autoResolve"> Auto-resolve as you type</label>
+    </div>
+    <div class="output-panel">
+        <div class="output-header">
+            <span>&#10003; Resolved Output</span>
+            <button class="btn-copy" id="copyBtn" onclick="copyOutput()">&#x2398; Copy</button>
+        </div>
+        <textarea id="outputArea" readonly spellcheck="false" placeholder="Resolved code will appear here..."></textarea>
+        <div class="stats-bar" id="statsBar" style="display:none">
+            <div class="stat"><span class="stat-label">Properties loaded:</span><span class="stat-val" id="propsCount">0</span></div>
+            <div class="stat"><span class="stat-label">Replacements:</span><span class="stat-val" id="resolvedCount">0</span></div>
+            <div class="stat"><span class="stat-label">Unresolved:</span><span class="stat-val warn" id="unresolvedCount">0</span></div>
+        </div>
+    </div>
+    <div class="warnings" id="warningsPanel">
+        <div class="warnings-title">&#9888; These property keys were NOT found &mdash; check the &quot;Parsed Properties&quot; debug panel below:</div>
+        <div class="tag-list" id="warningsList"></div>
+    </div>
+    <div class="success" id="successNotice">&#10004; All property references resolved successfully.</div>
+    <div class="debug-section" id="debugSection" style="display:none">
+        <div class="debug-header" id="debugToggle" onclick="toggleDebug()">
+            <span id="debugTitle">&#128269; Parsed Properties (0 keys) &mdash; click to expand and verify</span>
+            <span id="debugArrow">&#9654;</span>
+        </div>
+        <div class="debug-body" id="debugBody">
+            <div class="no-props-msg" id="noPropsMsg">No properties parsed yet.</div>
+            <table class="props-table" id="propsTable" style="display:none">
+                <thead><tr><th>Key</th><th>Value</th></tr></thead>
+                <tbody id="propsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<script>
+function parseFlatProperties(text) {
+    var props = {};
+    var clean = text.replace(/^\uFEFF/, '');
+    var lines = clean.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var raw = lines[i].trim();
+        if (!raw || raw[0] === '#' || raw[0] === '!') continue;
+        var eqIdx = raw.indexOf('=');
+        var colonIdx = raw.indexOf(':');
+        var sepIdx = -1;
+        if (eqIdx >= 0 && colonIdx >= 0) sepIdx = Math.min(eqIdx, colonIdx);
+        else if (eqIdx >= 0) sepIdx = eqIdx;
+        else if (colonIdx >= 0) sepIdx = colonIdx;
+        else continue;
+        var key = raw.substring(0, sepIdx).trim();
+        var val = raw.substring(sepIdx + 1).trim();
+        if (key) props[key] = val;
+    }
+    return props;
+}
+
+function parseYamlHierarchical(text) {
+    var props = {};
+    var clean = text.replace(/^\uFEFF/, '');
+    var lines = clean.split(/\r?\n/);
+    var stack = [];
+    for (var i = 0; i < lines.length; i++) {
+        var rawLine = lines[i];
+        var trimmed = rawLine.trim();
+        if (!trimmed || trimmed[0] === '#' || trimmed === '---' || trimmed === '...') continue;
+        var indent = rawLine.search(/\S/);
+        if (indent < 0) continue;
+        var colonIdx = trimmed.indexOf(':');
+        if (colonIdx <= 0) continue;
+        var key = trimmed.substring(0, colonIdx).trim();
+        var val = trimmed.substring(colonIdx + 1).trim();
+        if (key[0] === '-') continue;
+        if (val.length >= 2 && ((val[0] === '"' && val[val.length-1] === '"') || (val[0] === "'" && val[val.length-1] === "'"))) {
+            val = val.slice(1, -1);
+        }
+        while (stack.length > 0 && stack[stack.length - 1].indent >= indent) {
+            stack.pop();
+        }
+        var parentKey = stack.length > 0 ? stack[stack.length - 1].fullKey : '';
+        var fullKey = parentKey ? parentKey + '.' + key : key;
+        if (val) props[fullKey] = val;
+        stack.push({ indent: indent, fullKey: fullKey });
+    }
+    return props;
+}
+
+function parseProperties(text) {
+    var flat = parseFlatProperties(text);
+    var yaml = parseYamlHierarchical(text);
+    var merged = {};
+    for (var k in yaml) if (Object.prototype.hasOwnProperty.call(yaml, k)) merged[k] = yaml[k];
+    for (var k in flat) if (Object.prototype.hasOwnProperty.call(flat, k)) merged[k] = flat[k];
+    return merged;
+}
+
+function resolveCode(code, props, wrapQuotes) {
+    var count = 0;
+    var missing = {};
+
+    function sub(key) {
+        var k = key.trim();
+        if (Object.prototype.hasOwnProperty.call(props, k)) {
+            count++;
+            var v = props[k];
+            return { found: true, val: wrapQuotes ? '"' + v + '"' : v };
+        }
+        missing[k] = true;
+        return { found: false };
+    }
+
+    var out = code.replace(/Mule::p\(\s*(['"])([^'"]+)\1\s*\)/g, function(m, q, key) {
+        var r = sub(key); return r.found ? r.val : m;
+    });
+    out = out.replace(/(?<![:\w])p\(\s*(['"])([^'"]+)\1\s*\)/g, function(m, q, key) {
+        var r = sub(key); return r.found ? r.val : m;
+    });
+    out = out.replace(/\$\{([^}]+)\}/g, function(m, raw) {
+        var r = sub(raw); return r.found ? r.val : m;
+    });
+
+    return { out: out, count: count, missing: Object.keys(missing) };
+}
+
+function doResolve() {
+    var code = document.getElementById('dwCode').value;
+    var propsText = document.getElementById('propsFile').value;
+    if (!code.trim()) { document.getElementById('outputArea').value = ''; return; }
+    var props = parseProperties(propsText);
+    var wrapQuotes = document.getElementById('wrapQuotes').checked;
+    var result = resolveCode(code, props, wrapQuotes);
+    document.getElementById('outputArea').value = result.out;
+    var statsBar = document.getElementById('statsBar');
+    statsBar.style.display = 'flex';
+    document.getElementById('propsCount').textContent = Object.keys(props).length;
+    document.getElementById('resolvedCount').textContent = result.count;
+    document.getElementById('unresolvedCount').textContent = result.missing.length;
+    var warningsPanel = document.getElementById('warningsPanel');
+    var successNotice = document.getElementById('successNotice');
+    if (result.missing.length > 0) {
+        document.getElementById('warningsList').innerHTML = result.missing.map(function(k) { return '<span class="tag">' + escHtml(k) + '</span>'; }).join('');
+        warningsPanel.classList.add('show');
+        successNotice.classList.remove('show');
+    } else if (result.count > 0) {
+        warningsPanel.classList.remove('show');
+        successNotice.classList.add('show');
+    } else {
+        warningsPanel.classList.remove('show');
+        successNotice.classList.remove('show');
+    }
+    renderDebugTable(props);
+}
+
+function renderDebugTable(props) {
+    var section = document.getElementById('debugSection');
+    var title = document.getElementById('debugTitle');
+    var keys = Object.keys(props).sort();
+    var tbody = document.getElementById('propsTableBody');
+    var table = document.getElementById('propsTable');
+    var noMsg = document.getElementById('noPropsMsg');
+    section.style.display = 'block';
+    title.textContent = String.fromCodePoint(0x1F50D) + ' Parsed Properties (' + keys.length + ' keys) \u2014 click to expand and verify';
+    if (keys.length === 0) {
+        noMsg.style.display = 'block';
+        table.style.display = 'none';
+    } else {
+        noMsg.style.display = 'none';
+        table.style.display = 'table';
+        tbody.innerHTML = keys.map(function(k) {
+            return '<tr><td class="key-cell">' + escHtml(k) + '</td><td class="val-cell">' + escHtml(props[k]) + '</td></tr>';
+        }).join('');
+    }
+}
+
+function toggleDebug() {
+    var header = document.getElementById('debugToggle');
+    var body = document.getElementById('debugBody');
+    var arrow = document.getElementById('debugArrow');
+    var open = body.classList.toggle('open');
+    if (open) { header.classList.add('open'); arrow.textContent = '\u25BC'; }
+    else { header.classList.remove('open'); arrow.textContent = '\u25B6'; }
+}
+
+function copyOutput() {
+    var text = document.getElementById('outputArea').value;
+    if (!text) return;
+    var btn = document.getElementById('copyBtn');
+    navigator.clipboard.writeText(text).then(function() {
+        btn.textContent = 'Copied!';
+        btn.style.background = '#4ec9b0';
+        btn.style.color = '#1e1e1e';
+        setTimeout(function() { btn.textContent = '\u2398 Copy'; btn.style.background = ''; btn.style.color = ''; }, 2000);
+    }).catch(function() {
+        document.getElementById('outputArea').select();
+        document.execCommand('copy');
+    });
+}
+
+function clearField(id) {
+    document.getElementById(id).value = '';
+    if (document.getElementById('autoResolve').checked) doResolve();
+}
+
+function clearAll() {
+    ['dwCode','propsFile','outputArea'].forEach(function(id) { document.getElementById(id).value = ''; });
+    document.getElementById('statsBar').style.display = 'none';
+    document.getElementById('warningsPanel').classList.remove('show');
+    document.getElementById('successNotice').classList.remove('show');
+    document.getElementById('debugSection').style.display = 'none';
+}
+
+function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+var debounceTimer;
+function onInput() {
+    if (!document.getElementById('autoResolve').checked) return;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doResolve, 500);
+}
+
+document.getElementById('dwCode').addEventListener('input', onInput);
+document.getElementById('propsFile').addEventListener('input', onInput);
+
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doResolve(); }
+});
+
+function toggleTheme() {
+    var isLight = document.body.classList.toggle('light-mode');
+    var btn = document.getElementById('themeToggleBtn');
+    btn.innerHTML = isLight ? '&#9728; Light' : '&#9790; Dark';
+    try { localStorage.setItem('dw-theme', isLight ? 'light' : 'dark'); } catch(e) {}
+}
+
+(function() {
+    try {
+        if (localStorage.getItem('dw-theme') === 'light') {
+            document.body.classList.add('light-mode');
+            var btn = document.getElementById('themeToggleBtn');
+            if (btn) btn.innerHTML = '&#9728; Light';
+        }
+    } catch(e) {}
+})();
+</script>
+</body>
+</html>
